@@ -61,8 +61,33 @@
     }
     .upload-box:hover { background: #dbeafe; }
     .upload-actions { display: flex; gap: 10px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
-    #previewWrap { margin-top: 14px; display: none; text-align: center; }
-    #previewImg { max-width: 100%; max-height: 320px; border-radius: 8px; border: 1px solid var(--border); }
+
+    #previewWrap { margin-top: 14px; display: none; }
+    .preview-header {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 0.88rem; color: var(--muted); margin-bottom: 8px;
+    }
+    .preview-list {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .preview-item {
+      position: relative; border: 1px solid var(--border); border-radius: 8px;
+      overflow: hidden; background: #f9fafb; padding: 6px; text-align: center;
+    }
+    .preview-item img {
+      width: 100%; height: 150px; object-fit: cover; border-radius: 6px; display: block;
+    }
+    .preview-index {
+      font-size: 0.78rem; color: var(--muted); margin-top: 4px;
+    }
+    .remove-btn {
+      position: absolute; top: 10px; right: 10px;
+      width: 24px; height: 24px; border-radius: 50%; border: none;
+      background: rgba(17, 24, 39, 0.78); color: #fff; font-weight: 700;
+      cursor: pointer; line-height: 1; font-size: 0.85rem;
+    }
+    .remove-btn:hover { background: #dc2626; }
 
     .keyword-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
     .kw-badge {
@@ -112,24 +137,31 @@
 
   <!-- 2. 신문 사진 촬영/업로드 -->
   <div class="card">
-    <div class="card-title">📷 2. 신문 기사 사진 올리기</div>
+    <div class="card-title">📷 2. 신문 기사 사진 올리기 (1장 또는 여러 장)</div>
     <div class="upload-box" id="dropZone" onclick="document.getElementById('fileInput').click()">
       <div><strong>여기를 눌러 신문 사진을 선택하거나 끌어다 놓으세요</strong></div>
       <div style="font-size:0.85rem; color:var(--muted); margin-top:4px;">
-        아이가 읽고 표시·작성한 신문 기사(또는 칼럼)를 한 장 찍어 올려주세요
+        분할 촬영했거나 도표가 함께 있는 경우 여러 장을 순서대로 올려주세요
       </div>
       <div class="upload-actions" onclick="event.stopPropagation()">
-        <button class="btn btn-primary" onclick="document.getElementById('cameraInput').click()">📸 카메라로 바로 찍기</button>
+        <button class="btn btn-primary" onclick="document.getElementById('cameraInput').click()">📸 카메라로 사진 추가</button>
         <button class="btn btn-outline" onclick="document.getElementById('fileInput').click()">🖼️ 앨범/파일에서 선택</button>
       </div>
     </div>
 
-    <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleImageSelect(event)" />
-    <input type="file" id="fileInput" accept="image/*" class="hidden" onchange="handleImageSelect(event)" />
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" multiple class="hidden" onchange="handleImageSelect(event)" />
+    <input type="file" id="fileInput" accept="image/*" multiple class="hidden" onchange="handleImageSelect(event)" />
 
     <div id="previewWrap">
-      <img id="previewImg" alt="신문 미리보기" />
-      <div style="margin-top:12px;">
+      <div class="preview-header">
+        <span id="previewCount">선택된 사진: 0장</span>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.8rem;" onclick="reuploadImages()">다시 올리기</button>
+          <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.8rem;" onclick="clearImages()">전체 지우기</button>
+        </div>
+      </div>
+      <div class="preview-list" id="previewList"></div>
+      <div style="margin-top:14px;">
         <button id="analyzeBtn" class="btn btn-accent" style="width:100%; padding:12px; font-size:1rem;" onclick="analyzeNewspaperImage()">
           🔍 핵심어와 중심문장 찾아줘!
         </button>
@@ -137,7 +169,7 @@
     </div>
   </div>
 
-  <div id="loadingBox" class="loading">⏳ 신문 기사를 읽고 핵심어와 중심문장을 찾고 있습니다...</div>
+  <div id="loadingBox" class="loading">⏳ 신문 사진을 읽고 핵심어와 중심문장을 찾고 있습니다...</div>
 
   <!-- 3. 핵심어 및 중심문장 확인 결과 -->
   <div id="resultCard" class="card hidden">
@@ -158,8 +190,8 @@
 </div>
 
 <script>
-  let selectedBase64 = "";
-  let selectedMime = "";
+  // { base64, mimeType, dataUrl } 객체 목록
+  let selectedImages = [];
 
   window.onload = () => {
     const saved = localStorage.getItem("gemini_newspaper_key");
@@ -168,7 +200,6 @@
       document.getElementById("apiStatus").textContent = "✅ 저장된 API 키가 불러와졌습니다.";
     }
 
-    // PC 브라우저 드래그 앤 드롭 지원
     const dropZone = document.getElementById("dropZone");
     dropZone.addEventListener("dragover", (e) => {
       e.preventDefault();
@@ -180,8 +211,8 @@
     dropZone.addEventListener("drop", (e) => {
       e.preventDefault();
       dropZone.style.background = "";
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-        processFile(e.dataTransfer.files[0]);
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        addFiles(Array.from(e.dataTransfer.files));
       }
     });
   };
@@ -197,20 +228,95 @@
   }
 
   function handleImageSelect(event) {
-    const file = event.target.files[0];
-    if (file) processFile(file);
+    const files = Array.from(event.target.files || []);
+    if (files.length > 0) {
+      addFiles(files);
+    }
+    event.target.value = "";
   }
 
-  function processFile(file) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target.result;
-      document.getElementById("previewImg").src = dataUrl;
-      document.getElementById("previewWrap").style.display = "block";
-      selectedMime = file.type || "image/jpeg";
-      selectedBase64 = dataUrl.split(",")[1];
-    };
-    reader.readAsDataURL(file);
+  function addFiles(files) {
+    const imageFiles = files.filter(f => f.type && f.type.startsWith("image/"));
+    if (imageFiles.length === 0) return;
+
+    let loadedCount = 0;
+    const newlyAdded = [];
+
+    imageFiles.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const mimeType = file.type || "image/jpeg";
+        const base64 = dataUrl.split(",")[1];
+        newlyAdded.push({ base64, mimeType, dataUrl });
+
+        loadedCount += 1;
+        if (loadedCount === imageFiles.length) {
+          selectedImages = selectedImages.concat(newlyAdded);
+          renderPreviewList();
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function removeImage(index) {
+    selectedImages.splice(index, 1);
+    renderPreviewList();
+  }
+
+  function clearImages() {
+    selectedImages = [];
+    renderPreviewList();
+  }
+
+  function reuploadImages() {
+    selectedImages = [];
+    renderPreviewList();
+    document.getElementById("fileInput").click();
+  }
+
+  function renderPreviewList() {
+    const wrap = document.getElementById("previewWrap");
+    const list = document.getElementById("previewList");
+    const countLabel = document.getElementById("previewCount");
+
+    if (selectedImages.length === 0) {
+      wrap.style.display = "none";
+      list.innerHTML = "";
+      countLabel.textContent = "선택된 사진: 0장";
+      return;
+    }
+
+    countLabel.textContent = `선택된 사진: ${selectedImages.length}장`;
+    list.innerHTML = "";
+
+    selectedImages.forEach((img, idx) => {
+      const item = document.createElement("div");
+      item.className = "preview-item";
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "remove-btn";
+      removeBtn.title = "사진 삭제";
+      removeBtn.textContent = "×";
+      removeBtn.onclick = () => removeImage(idx);
+
+      const imageEl = document.createElement("img");
+      imageEl.src = img.dataUrl;
+      imageEl.alt = `신문 사진 ${idx + 1}`;
+
+      const idxLabel = document.createElement("div");
+      idxLabel.className = "preview-index";
+      idxLabel.textContent = `사진 ${idx + 1}`;
+
+      item.appendChild(removeBtn);
+      item.appendChild(imageEl);
+      item.appendChild(idxLabel);
+      list.appendChild(item);
+    });
+
+    wrap.style.display = "block";
   }
 
   async function analyzeNewspaperImage() {
@@ -219,7 +325,7 @@
       alert("먼저 상단에 Gemini API 키를 입력하고 저장해 주세요!");
       return;
     }
-    if (!selectedBase64) {
+    if (selectedImages.length === 0) {
       alert("먼저 신문 사진을 찍거나 선택해 주세요!");
       return;
     }
@@ -230,7 +336,8 @@
 
     const prompt = `
 당신은 중학교 3학년 국어·시사 문해력 선생님입니다.
-첨부된 신문 기사(또는 칼럼) 사진을 읽고, 학생이 종이 신문에 직접 표시·작성한 핵심어와 중심문장을 눈으로 비교·확인할 수 있도록 아래 JSON 형식으로만 응답하세요.
+첨부된 신문 기사(또는 칼럼) 사진(1장 또는 여러 장)을 읽고, 학생이 종이 신문에 직접 표시·작성한 핵심어와 중심문장을 눈으로 비교·확인할 수 있도록 아래 JSON 형식으로만 응답하세요.
+여러 장의 사진이 올라온 경우, 같은 기사(또는 칼럼)를 나눈 사진이나 함께 나온 도표로 보고 문맥을 이어서 분석하세요.
 마크다운 코드블록(\`\`\`json) 없이 순수 JSON만 출력하세요.
 
 [분석 조건]
@@ -253,17 +360,22 @@
 }`;
 
     try {
+      const parts = [{ text: prompt }];
+      selectedImages.forEach((img) => {
+        parts.push({
+          inlineData: {
+            mimeType: img.mimeType,
+            data: img.base64
+          }
+        });
+      });
+
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: prompt },
-              { inlineData: { mimeType: selectedMime, data: selectedBase64 } }
-            ]
-          }],
+          contents: [{ parts }],
           generationConfig: { responseMimeType: "application/json" }
         })
       });
