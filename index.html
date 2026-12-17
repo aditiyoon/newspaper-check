@@ -110,6 +110,10 @@
       color: var(--warn-text); padding: 10px 14px; border-radius: 6px;
       font-size: 0.88rem; margin-top: 12px;
     }
+    .result-footer {
+      margin-top: 18px; padding-top: 14px; border-top: 1px solid #e5e7eb;
+      display: flex; gap: 8px; flex-wrap: wrap;
+    }
     .loading { text-align: center; padding: 20px; color: var(--primary); font-weight: 600; display: none; }
     .hidden { display: none; }
   </style>
@@ -136,7 +140,7 @@
   </div>
 
   <!-- 2. 신문 사진 촬영/업로드 -->
-  <div class="card">
+  <div class="card" id="uploadCard">
     <div class="card-title">📷 2. 신문 기사 사진 올리기 (1장 또는 여러 장)</div>
     <div class="upload-box" id="dropZone" onclick="document.getElementById('fileInput').click()">
       <div><strong>여기를 눌러 신문 사진을 선택하거나 끌어다 놓으세요</strong></div>
@@ -185,6 +189,12 @@
     <div class="reason-box" id="reasonText"></div>
 
     <div id="unclearBox" class="unclear-box hidden"></div>
+
+    <div class="result-footer">
+      <button type="button" class="btn btn-primary" style="flex:1;" onclick="resetForNextArticle()">
+        🔄 다른 기사 확인하기
+      </button>
+    </div>
   </div>
 
 </div>
@@ -276,6 +286,26 @@
     document.getElementById("fileInput").click();
   }
 
+  function resetForNextArticle() {
+    selectedImages = [];
+    renderPreviewList();
+    document.getElementById("cameraInput").value = "";
+    document.getElementById("fileInput").value = "";
+
+    document.getElementById("resultCard").classList.add("hidden");
+    document.getElementById("unclearBox").classList.add("hidden");
+    document.getElementById("detectedTitle").textContent = "";
+    document.getElementById("keywordList").innerHTML = "";
+    document.getElementById("mainSentence").textContent = "";
+    document.getElementById("reasonText").textContent = "";
+    document.getElementById("unclearBox").innerHTML = "";
+
+    const uploadCard = document.getElementById("uploadCard");
+    if (uploadCard) {
+      uploadCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
   function renderPreviewList() {
     const wrap = document.getElementById("previewWrap");
     const list = document.getElementById("previewList");
@@ -351,10 +381,10 @@
      · '한계·전망': 남은 과제, 부작용·우려, 향후 전망이나 방향
    - 칼럼이나 의견 글이라면 '한계·전망' 축에 핵심 주장이나 앞으로 살펴볼 과제를 연결하세요.
 
-3. 중심문장(sentence): 기사(또는 칼럼) 전체의 핵심을 담은 **1~3문장**으로 작성하되, 아래 원칙과 우선순위를 지키세요.
-   - **핵심어 중심 연결:** 위에서 뽑은 핵심어(특히 '중심 대상'과 '핵심 변화·사건', 글의 성격에 따라 '한계·전망')를 문장의 중심어(주어·핵심 술어·핵심 명사구)로 자연스럽게 연결해 구성하세요. 학생이 핵심어와 중심문장의 관계를 바로 파악할 수 있게 합니다.
-   - **1순위(본문 원문 문장 우선):** 가능하면 AI가 새로 지어내지 말고, 핵심어를 품고 있는 사진 속 **본문 원문 문장 중 핵심을 가장 잘 담은 1~3문장을 그대로** 발췌하세요.
-   - **2순위(최소 다듬기):** 본문 문장만으로는 핵심어 간 연결이 매끄럽지 않거나 문장이 끊겨 이해하기 어려울 때에만, 원문 표현을 최대한 살리면서 조사·접속어·문장 연결 정도만 최소한으로 다듬어 자연스럽게 잇습니다.
+3. 중심문장(sentence): 기사(또는 칼럼) 전체의 핵심을 담은 1~3문장으로 작성하되, 아래 원칙과 우선순위를 지키세요.
+   - 핵심어 중심 연결: 위에서 뽑은 핵심어(특히 '중심 대상'과 '핵심 변화·사건', 글의 성격에 따라 '한계·전망')를 문장의 중심어(주어·핵심 술어·핵심 명사구)로 자연스럽게 연결해 구성하세요. 학생이 핵심어와 중심문장의 관계를 바로 파악할 수 있게 합니다.
+   - 1순위(본문 원문 문장 우선): 가능하면 AI가 새로 지어내지 말고, 핵심어를 품고 있는 사진 속 본문 원문 문장 중 핵심을 가장 잘 담은 1~3문장을 그대로 발췌하세요.
+   - 2순위(최소 다듬기): 본문 문장만으로는 핵심어 간 연결이 매끄럽지 않거나 문장이 끊겨 이해하기 어려울 때에만, 원문 표현을 최대한 살리면서 조사·접속어·문장 연결 정도만 최소한으로 다듬어 자연스럽게 잇습니다.
    - 원문에 없는 추측이나 과장을 넣지 말고, 확정된 사실과 전망·주장의 성격을 흐리지 마세요.
 
 4. 비교 확인 포인트(reason): 학생이 신문에 밑줄 긋고 직접 쓴 내용과 비교할 때 어디를 중점적으로 맞춰보면 좋을지 2문장 이내로 작성하세요.
