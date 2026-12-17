@@ -416,22 +416,79 @@
         });
       });
 
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: { responseMimeType: "application/json" }
-        })
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+    const loadingBox = document.getElementById("loadingBox");
+
+    try {
+      const parts = [{ text: prompt }];
+      selectedImages.forEach((img) => {
+        parts.push({
+          inlineData: {
+            mimeType: img.mimeType,
+            data: img.base64
+          }
+        });
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || "API 호출 오류");
+      const payload = JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: { responseMimeType: "application/json" }
+      });
 
-      const rawText = data.candidates[0].content.parts[0].text;
-      const parsed = JSON.parse(rawText);
+      // 1순위 모델이 503 혼잡이면 잠시 대기 후 재시도하고, 그래도 안 되면 예비 모델로 전환
+      const models = [
+        "gemini-3.5-flash-lite",
+        "gemini-3-flash-preview"
+      ];
+
+      let lastErrorMsg = "API 호출 오류";
+      let parsed = null;
+
+      for (let m = 0; m < models.length && !parsed; m++) {
+        const modelName = models[m];
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: payload
+          });
+
+          const data = await res.json();
+          if (res.ok) {
+            const rawText = data.candidates[0].content.parts[0].text;
+            parsed = JSON.parse(rawText);
+            break;
+          }
+
+          lastErrorMsg = data.error?.message || `API 호출 오류 (코드 ${res.status})`;
+          const isOverloaded = res.status === 503 || /high demand|unavailable|overloaded/i.test(lastErrorMsg);
+
+          if (isOverloaded) {
+            // 마지막 모델의 마지막 시도가 아닐 때만 대기 후 재시도
+            const isLastTry = (m === models.length - 1 && attempt === 2);
+            if (!isLastTry) {
+              loadingBox.textContent = `⏳ 서버가 잠시 혼잡합니다. 5초 후 자동으로 다시 시도합니다... (${modelName} ${attempt}/2)`;
+              await sleep(5000);
+              loadingBox.textContent = "⏳ 신문 사진을 읽고 핵심어와 중심문장을 찾고 있습니다...";
+              continue;
+            }
+          }
+          // 503이 아닌 다른 에러(키 오류 등)는 즉시 중단
+          throw new Error(lastErrorMsg);
+        }
+      }
+
+      if (!parsed) throw new Error(lastErrorMsg);
       renderResult(parsed);
+    } catch (err) {
+      alert("분석 중 오류가 발생했습니다: " + err.message);
+    } finally {
+      loadingBox.textContent = "⏳ 신문 사진을 읽고 핵심어와 중심문장을 찾고 있습니다...";
+      loadingBox.style.display = "none";
+      document.getElementById("analyzeBtn").disabled = false;
+    }
     } catch (err) {
       alert("분석 중 오류가 발생했습니다: " + err.message);
     } finally {
