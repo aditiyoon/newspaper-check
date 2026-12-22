@@ -132,7 +132,7 @@
   <div class="card">
     <div class="card-title">🔑 1. Gemini API 키 설정 (최초 1회 저장)</div>
     <div class="api-row">
-      <input type="password" id="apiKeyInput" placeholder="Gemini API 키 입력" />
+      <input type="password" id="apiKeyInput" placeholder="Gemini API 키 입력" autocomplete="off" />
       <div class="api-actions">
         <button type="button" class="btn btn-outline" onclick="saveApiKey()">저장</button>
         <button type="button" class="btn btn-outline" onclick="clearApiKey()">삭제</button>
@@ -204,48 +204,87 @@
 </div>
 
 <script>
+  const STORAGE_KEY = "gemini_newspaper_key";
   // { base64, mimeType, dataUrl } 객체 목록
   let selectedImages = [];
 
-  window.onload = () => {
-    const saved = localStorage.getItem("gemini_newspaper_key");
-    if (saved) {
-      document.getElementById("apiKeyInput").value = saved;
-      document.getElementById("apiStatus").textContent = "✅ 저장된 API 키가 불러와졌습니다.";
-    }
+  function loadApiKey() {
+    const input = document.getElementById("apiKeyInput");
+    const status = document.getElementById("apiStatus");
+    if (!input || !status) return;
 
-    const dropZone = document.getElementById("dropZone");
-    dropZone.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      dropZone.style.background = "#dbeafe";
-    });
-    dropZone.addEventListener("dragleave", () => {
-      dropZone.style.background = "";
-    });
-    dropZone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      dropZone.style.background = "";
-      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-        addFiles(Array.from(e.dataTransfer.files));
+    try {
+      const saved = (localStorage.getItem(STORAGE_KEY) || "").trim();
+      if (saved) {
+        input.value = saved;
+        status.textContent = "✅ 저장된 API 키가 불러와졌습니다.";
+      } else {
+        input.value = "";
+        status.textContent = "* 브라우저에만 저장되며, 외부 서버로 전송되지 않습니다.";
       }
-    });
-  };
+    } catch (e) {
+      status.textContent = "⚠️ 브라우저 저장소(localStorage)를 읽을 수 없습니다.";
+    }
+  }
 
   function saveApiKey() {
-    const key = document.getElementById("apiKeyInput").value.trim();
+    const input = document.getElementById("apiKeyInput");
+    const status = document.getElementById("apiStatus");
+    const key = (input ? input.value : "").trim();
+
     if (!key) {
       alert("Gemini API 키를 입력해 주세요.");
       return;
     }
-    localStorage.setItem("gemini_newspaper_key", key);
-    document.getElementById("apiStatus").textContent = "✅ API 키가 브라우저에 저장되었습니다.";
+
+    try {
+      localStorage.setItem(STORAGE_KEY, key);
+      const verified = localStorage.getItem(STORAGE_KEY);
+      if (verified !== key) {
+        throw new Error("저장 검증 실패");
+      }
+      input.value = key;
+      status.textContent = "✅ API 키가 브라우저에 저장되었습니다.";
+    } catch (e) {
+      alert("브라우저 저장소에 키를 저장하지 못했습니다. 시크릿 모드나 저장소 권한을 확인해 주세요.");
+    }
   }
 
   function clearApiKey() {
-    localStorage.removeItem("gemini_newspaper_key");
-    document.getElementById("apiKeyInput").value = "";
-    document.getElementById("apiStatus").textContent = "🗑️ 저장된 API 키가 삭제되었습니다.";
+    const input = document.getElementById("apiKeyInput");
+    const status = document.getElementById("apiStatus");
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {}
+    if (input) input.value = "";
+    if (status) status.textContent = "🗑️ 저장된 API 키가 삭제되었습니다.";
   }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    loadApiKey();
+
+    const dropZone = document.getElementById("dropZone");
+    if (dropZone) {
+      dropZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropZone.style.background = "#dbeafe";
+      });
+      dropZone.addEventListener("dragleave", () => {
+        dropZone.style.background = "";
+      });
+      dropZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropZone.style.background = "";
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          addFiles(Array.from(e.dataTransfer.files));
+        }
+      });
+    }
+  });
+
+  window.addEventListener("pageshow", () => {
+    loadApiKey();
+  });
 
   function handleImageSelect(event) {
     const files = Array.from(event.target.files || []);
@@ -367,7 +406,7 @@
 
     const apiKey = (
       document.getElementById("apiKeyInput").value ||
-      localStorage.getItem("gemini_newspaper_key") ||
+      localStorage.getItem(STORAGE_KEY) ||
       ""
     ).trim();
 
