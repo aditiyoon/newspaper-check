@@ -131,8 +131,9 @@
   <div class="card">
     <div class="card-title">🔑 1. Gemini API 키 설정 (최초 1회 저장)</div>
     <div class="api-row">
-      <input type="password" id="apiKeyInput" placeholder="AIzaSy로 시작하는 Gemini API 키 입력" />
+      <input type="password" id="apiKeyInput" placeholder="Gemini API 키 입력" />
       <button class="btn btn-outline" onclick="saveApiKey()">저장</button>
+      <button class="btn btn-outline" onclick="clearApiKey()">키 삭제</button>
     </div>
     <div id="apiStatus" style="font-size:0.82rem; color:var(--muted); margin-top:6px;">
       * 브라우저에만 저장되며, 외부 서버로 전송되지 않습니다.
@@ -235,6 +236,12 @@
   }
   localStorage.setItem("gemini_newspaper_key", key);
   document.getElementById("apiStatus").textContent = "✅ API 키가 브라우저에 저장되었습니다.";
+}
+
+  function clearApiKey() {
+    localStorage.removeItem("gemini_newspaper_key");
+    document.getElementById("apiKeyInput").value = "";
+    document.getElementById("apiStatus").textContent = "🗑️ 저장된 API 키가 삭제되었습니다.";
 }
 
   function handleImageSelect(event) {
@@ -367,7 +374,7 @@
       },
       body: payload
     });
-    
+
     if (selectedImages.length === 0) {
       alert("먼저 신문 사진을 찍거나 선택해 주세요!");
       return;
