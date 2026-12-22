@@ -41,7 +41,7 @@
       width: 100%; padding: 10px 12px; border: 1px solid var(--border);
       border-radius: 8px; font-size: 0.9rem;
     }
-.api-actions { display: flex; gap: 8px; }
+    .api-actions { display: flex; gap: 8px; }
     .btn {
       padding: 10px 16px; border: none; border-radius: 8px; font-weight: 600;
       cursor: pointer; font-size: 0.92rem; transition: 0.15s;
@@ -152,8 +152,8 @@
         분할 촬영했거나 도표가 함께 있는 경우 여러 장을 순서대로 올려주세요
       </div>
       <div class="upload-actions" onclick="event.stopPropagation()">
-        <button class="btn btn-primary" onclick="document.getElementById('cameraInput').click()">📸 카메라로 사진 추가</button>
-        <button class="btn btn-outline" onclick="document.getElementById('fileInput').click()">🖼️ 앨범/파일에서 선택</button>
+        <button type="button" class="btn btn-primary" onclick="document.getElementById('cameraInput').click()">📸 카메라로 사진 추가</button>
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('fileInput').click()">🖼️ 앨범/파일에서 선택</button>
       </div>
     </div>
 
@@ -170,7 +170,7 @@
       </div>
       <div class="preview-list" id="previewList"></div>
       <div style="margin-top:14px;">
-        <button id="analyzeBtn" class="btn btn-accent" style="width:100%; padding:12px; font-size:1rem;" onclick="analyzeNewspaperImage()">
+        <button type="button" id="analyzeBtn" class="btn btn-accent" style="width:100%; padding:12px; font-size:1rem;" onclick="analyzeNewspaperImage()">
           🔍 핵심어와 중심문장 찾아줘!
         </button>
       </div>
@@ -232,20 +232,20 @@
   };
 
   function saveApiKey() {
-  const key = document.getElementById("apiKeyInput").value.trim();
-  if (!key) {
-    alert("Gemini API 키를 입력해 주세요.");
-    return;
+    const key = document.getElementById("apiKeyInput").value.trim();
+    if (!key) {
+      alert("Gemini API 키를 입력해 주세요.");
+      return;
+    }
+    localStorage.setItem("gemini_newspaper_key", key);
+    document.getElementById("apiStatus").textContent = "✅ API 키가 브라우저에 저장되었습니다.";
   }
-  localStorage.setItem("gemini_newspaper_key", key);
-  document.getElementById("apiStatus").textContent = "✅ API 키가 브라우저에 저장되었습니다.";
-}
 
   function clearApiKey() {
     localStorage.removeItem("gemini_newspaper_key");
     document.getElementById("apiKeyInput").value = "";
     document.getElementById("apiStatus").textContent = "🗑️ 저장된 API 키가 삭제되었습니다.";
-}
+  }
 
   function handleImageSelect(event) {
     const files = Array.from(event.target.files || []);
@@ -359,63 +359,31 @@
     wrap.style.display = "block";
   }
 
-async function analyzeNewspaperImage() {
-  // 1. 사진 선택 여부부터 먼저 확인
-  if (!Array.isArray(selectedImages) || selectedImages.length === 0) {
-    alert("먼저 신문 사진을 찍거나 선택해 주세요!");
-    return;
-  }
+  async function analyzeNewspaperImage() {
+    if (!Array.isArray(selectedImages) || selectedImages.length === 0) {
+      alert("먼저 신문 사진을 찍거나 선택해 주세요!");
+      return;
+    }
 
-  // 2. 입력칸 확인 후 없으면 localStorage에서 불러오기 (접두사 검사 없이 빈 값만 체크)
-  const apiKeyInput = document.getElementById("apiKeyInput");
-  const apiKey = (
-    (apiKeyInput ? apiKeyInput.value : "") ||
-    localStorage.getItem("gemini_newspaper_key") ||
-    ""
-  ).trim();
+    const apiKey = (
+      document.getElementById("apiKeyInput").value ||
+      localStorage.getItem("gemini_newspaper_key") ||
+      ""
+    ).trim();
 
-  if (!apiKey) {
-    alert("먼저 상단에 Gemini API 키를 입력하고 저장해 주세요!");
-    return;
-  }
+    if (!apiKey) {
+      alert("먼저 상단에 Gemini API 키를 입력하고 저장해 주세요!");
+      return;
+    }
 
-  // 3. 모델명과 요청 본문(payload) 정의
-  const modelName = "gemini-3.5-flash-lite";
-  const parts = [{ text: prompt }];
-  selectedImages.forEach((img) => {
-    parts.push({
-      inlineData: {
-        mimeType: img.mimeType,
-        data: img.base64
-      }
-    });
-  });
+    const loadingBox = document.getElementById("loadingBox");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const defaultLoadingText = "⏳ 신문 사진을 읽고 핵심어와 중심문장을 찾고 있습니다...";
 
-  const payload = JSON.stringify({
-    contents: [{ parts }],
-    generationConfig: { responseMimeType: "application/json" }
-  });
-
-  // 4. URL 쿼리(?key=) 대신 헤더(x-goog-api-key)로 호출
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey
-    },
-    body: payload
-  });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`API 호출 실패 (${res.status}): ${errText}`);
-  }
-}
-
-    document.getElementById("loadingBox").style.display = "block";
+    loadingBox.textContent = defaultLoadingText;
+    loadingBox.style.display = "block";
     document.getElementById("resultCard").classList.add("hidden");
-    document.getElementById("analyzeBtn").disabled = true;
+    analyzeBtn.disabled = true;
 
     const prompt = `
 당신은 중학교 3학년 학생의 신문 읽기·문해력 학습을 돕는 국어·시사 선생님입니다.
@@ -427,21 +395,21 @@ async function analyzeNewspaperImage() {
 1. 제목(title): 사진에서 확인된 기사 또는 칼럼의 제목을 적으세요. 제목이 일부 잘렸거나 보이지 않으면 파악 가능한 제목 또는 "제목 미확인"으로 적으세요.
 
 2. 핵심어(keywords): 3~5개를 선정하세요.
-   - 문장 형태가 아니라 핵심을 담은 짧은 단어 또는 2~4어절 이내의 명사구로 작성하세요.
-   - 각 항목의 axis에는 반드시 '중심 대상', '핵심 변화·사건', '한계·전망' 중 하나를 적고, 3개 축이 고르게 드러나도록 배치하세요.
+- 문장 형태가 아니라 핵심을 담은 짧은 단어 또는 2~4어절 이내의 명사구로 작성하세요.
+  - 각 항목의 axis에는 반드시 '중심 대상', '핵심 변화·사건', '한계·전망' 중 하나를 적고, 3개 축이 고르게 드러나도록 배치하세요.
      · '중심 대상': 글이 주로 다루는 핵심 주제·대상·제도·현상
      · '핵심 변화·사건': 글에서 일어난 주요 사건, 정책·수치 변화, 핵심 주장
      · '한계·전망': 남은 과제, 부작용·우려, 향후 전망이나 방향
-   - 칼럼이나 의견 글이라면 '한계·전망' 축에 핵심 주장이나 앞으로 살펴볼 과제를 연결하세요.
+- 칼럼이나 의견 글이라면 '한계·전망' 축에 핵심 주장이나 앞으로 살펴볼 과제를 연결하세요.
 
 3. 중심문장(sentence): 기사(또는 칼럼) 전체의 핵심을 담은 1~3문장으로 작성하되, 아래 원칙과 우선순위를 지키세요.
-   - 핵심어 중심 연결: 위에서 뽑은 핵심어(특히 '중심 대상'과 '핵심 변화·사건', 글의 성격에 따라 '한계·전망')를 문장의 중심어(주어·핵심 술어·핵심 명사구)로 자연스럽게 연결해 구성하세요. 학생이 핵심어와 중심문장의 관계를 바로 파악할 수 있게 합니다.
-   - 1순위(본문 원문 문장 우선): 가능하면 AI가 새로 지어내지 말고, 핵심어를 품고 있는 사진 속 본문 원문 문장 중 핵심을 가장 잘 담은 1~3문장을 그대로 발췌하세요.
-   - 2순위(최소 다듬기): 본문 문장만으로는 핵심어 간 연결이 매끄럽지 않거나 문장이 끊겨 이해하기 어려울 때에만, 원문 표현을 최대한 살리면서 조사·접속어·문장 연결 정도만 최소한으로 다듬어 자연스럽게 잇습니다.
-   - 원문에 없는 추측이나 과장을 넣지 말고, 확정된 사실과 전망·주장의 성격을 흐리지 마세요.
+- 핵심어 중심 연결: 위에서 뽑은 핵심어(특히 '중심 대상'과 '핵심 변화·사건', 글의 성격에 따라 '한계·전망')를 문장의 중심어(주어·핵심 술어·핵심 명사구)로 자연스럽게 연결해 구성하세요. 학생이 핵심어와 중심문장의 관계를 바로 파악할 수 있게 합니다.
+  - 1순위(본문 원문 문장 우선): 가능하면 AI가 새로 지어내지 말고, 핵심어를 품고 있는 사진 속 본문 원문 문장 중 핵심을 가장 잘 담은 1~3문장을 그대로 발췌하세요.
+  - 2순위(최소 다듬기): 본문 문장만으로는 핵심어 간 연결이 매끄럽지 않거나 문장이 끊겨 이해하기 어려울 때에만, 원문 표현을 최대한 살리면서 조사·접속어·문장 연결 정도만 최소한으로 다듬어 자연스럽게 잇습니다.
+  - 원문에 없는 추측이나 과장을 넣지 말고, 확정된 사실과 전망·주장의 성격을 흐리지 마세요.
 
 4. 비교 확인 포인트(reason): 학생이 신문에 밑줄 긋고 직접 쓴 내용과 비교할 때 어디를 중점적으로 맞춰보면 좋을지 2문장 이내로 작성하세요.
-   - 핵심어가 중심문장의 중심어로 잘 연결되었는지, 핵심 축이 빠졌거나 세부 사례 한 가지만 잡은 것은 아닌지 스스로 돌아볼 수 있게 안내하세요.
+- 핵심어가 중심문장의 중심어로 잘 연결되었는지, 핵심 축이 빠졌거나 세부 사례 한 가지만 잡은 것은 아닌지 스스로 돌아볼 수 있게 안내하세요.
 
 5. 사진 판독 주의(unclear_note): 빛 반사, 흐림, 구겨짐, 잘림 등으로 글자나 숫자를 정확히 읽기 어려운 부분이 있다면 억지로 추측하지 말고 그 내용을 짧게 적으세요. 글씨가 선명하게 읽히면 빈 문자열("")로 두세요.
 
@@ -458,19 +426,7 @@ async function analyzeNewspaperImage() {
   "unclear_note": ""
 }`;
 
-    try {
-      const parts = [{ text: prompt }];
-      selectedImages.forEach((img) => {
-        parts.push({
-          inlineData: {
-            mimeType: img.mimeType,
-            data: img.base64
-          }
-        });
-      });
-
-const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-    const loadingBox = document.getElementById("loadingBox");
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
     try {
       const parts = [{ text: prompt }];
@@ -499,12 +455,15 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
       for (let m = 0; m < models.length && !parsed; m++) {
         const modelName = models[m];
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
 
         for (let attempt = 1; attempt <= 2; attempt++) {
           const res = await fetch(url, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey
+            },
             body: payload
           });
 
@@ -519,16 +478,14 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
           const isOverloaded = res.status === 503 || /high demand|unavailable|overloaded/i.test(lastErrorMsg);
 
           if (isOverloaded) {
-            // 마지막 모델의 마지막 시도가 아닐 때만 대기 후 재시도
             const isLastTry = (m === models.length - 1 && attempt === 2);
             if (!isLastTry) {
               loadingBox.textContent = `⏳ 서버가 잠시 혼잡합니다. 5초 후 자동으로 다시 시도합니다... (${modelName} ${attempt}/2)`;
               await sleep(5000);
-              loadingBox.textContent = "⏳ 신문 사진을 읽고 핵심어와 중심문장을 찾고 있습니다...";
+              loadingBox.textContent = defaultLoadingText;
               continue;
             }
           }
-          // 503이 아닌 다른 에러(키 오류 등)는 즉시 중단
           throw new Error(lastErrorMsg);
         }
       }
@@ -538,15 +495,9 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
     } catch (err) {
       alert("분석 중 오류가 발생했습니다: " + err.message);
     } finally {
-      loadingBox.textContent = "⏳ 신문 사진을 읽고 핵심어와 중심문장을 찾고 있습니다...";
+      loadingBox.textContent = defaultLoadingText;
       loadingBox.style.display = "none";
-      document.getElementById("analyzeBtn").disabled = false;
-    }
-    } catch (err) {
-      alert("분석 중 오류가 발생했습니다: " + err.message);
-    } finally {
-      document.getElementById("loadingBox").style.display = "none";
-      document.getElementById("analyzeBtn").disabled = false;
+      analyzeBtn.disabled = false;
     }
   }
 
