@@ -359,29 +359,59 @@
     wrap.style.display = "block";
   }
 
-  async function analyzeNewspaperImage() {
+async function analyzeNewspaperImage() {
+  // 1. 사진 선택 여부부터 먼저 확인
+  if (!Array.isArray(selectedImages) || selectedImages.length === 0) {
+    alert("먼저 신문 사진을 찍거나 선택해 주세요!");
+    return;
+  }
 
-    // analyzeNewspaperImage() 내부 검증 및 요청 부분
-    const apiKey = document.getElementById("apiKeyInput").value.trim();
-    if (!apiKey) {
-      alert("먼저 상단에 Gemini API 키를 입력하고 저장해 주세요!");
-      return;
-    }
+  // 2. 입력칸 확인 후 없으면 localStorage에서 불러오기 (접두사 검사 없이 빈 값만 체크)
+  const apiKeyInput = document.getElementById("apiKeyInput");
+  const apiKey = (
+    (apiKeyInput ? apiKeyInput.value : "") ||
+    localStorage.getItem("gemini_newspaper_key") ||
+    ""
+  ).trim();
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: payload
+  if (!apiKey) {
+    alert("먼저 상단에 Gemini API 키를 입력하고 저장해 주세요!");
+    return;
+  }
+
+  // 3. 모델명과 요청 본문(payload) 정의
+  const modelName = "gemini-3.5-flash-lite";
+  const parts = [{ text: prompt }];
+  selectedImages.forEach((img) => {
+    parts.push({
+      inlineData: {
+        mimeType: img.mimeType,
+        data: img.base64
+      }
     });
+  });
 
-    if (selectedImages.length === 0) {
-      alert("먼저 신문 사진을 찍거나 선택해 주세요!");
-      return;
-    }
+  const payload = JSON.stringify({
+    contents: [{ parts }],
+    generationConfig: { responseMimeType: "application/json" }
+  });
+
+  // 4. URL 쿼리(?key=) 대신 헤더(x-goog-api-key)로 호출
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey
+    },
+    body: payload
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`API 호출 실패 (${res.status}): ${errText}`);
+  }
+}
 
     document.getElementById("loadingBox").style.display = "block";
     document.getElementById("resultCard").classList.add("hidden");
