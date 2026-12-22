@@ -228,14 +228,14 @@
   };
 
   function saveApiKey() {
-    const key = document.getElementById("apiKeyInput").value.trim();
-    if (!key.startsWith("AIzaSy")) {
-      alert("'AIzaSy'로 시작하는 올바른 Gemini API 키를 입력해 주세요.");
-      return;
-    }
-    localStorage.setItem("gemini_newspaper_key", key);
-    document.getElementById("apiStatus").textContent = "✅ API 키가 브라우저에 저장되었습니다.";
+  const key = document.getElementById("apiKeyInput").value.trim();
+  if (!key) {
+    alert("Gemini API 키를 입력해 주세요.");
+    return;
   }
+  localStorage.setItem("gemini_newspaper_key", key);
+  document.getElementById("apiStatus").textContent = "✅ API 키가 브라우저에 저장되었습니다.";
+}
 
   function handleImageSelect(event) {
     const files = Array.from(event.target.files || []);
@@ -350,11 +350,24 @@
   }
 
   async function analyzeNewspaperImage() {
+
+    // analyzeNewspaperImage() 내부 검증 및 요청 부분
     const apiKey = document.getElementById("apiKeyInput").value.trim();
-    if (!apiKey.startsWith("AIzaSy")) {
+    if (!apiKey) {
       alert("먼저 상단에 Gemini API 키를 입력하고 저장해 주세요!");
       return;
     }
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: payload
+    });
+    
     if (selectedImages.length === 0) {
       alert("먼저 신문 사진을 찍거나 선택해 주세요!");
       return;
